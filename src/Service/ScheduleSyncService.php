@@ -72,12 +72,12 @@ class ScheduleSyncService
                 $endDate = $this->parseDate($calWeek['endDate'] ?? null);
 
                 $week = $this->syncWeek(
-                    season:     $season,
+                    season: $season,
                     weekNumber: $weekNumber,
                     seasonType: 'regular',
-                    name:       $this->translator->trans('ernestdefoe-picks.api.weeks.week', ['number' => $weekNumber]),
-                    startDate:  $startDate,
-                    endDate:    $endDate
+                    name: $this->translator->trans('ernestdefoe-picks.api.weeks.week', ['number' => $weekNumber]),
+                    startDate: $startDate,
+                    endDate: $endDate
                 );
 
                 if ($week->wasRecentlyCreated) {
@@ -111,12 +111,12 @@ class ScheduleSyncService
                 $endDate = ! empty($dates) ? max($dates) : null;
 
                 $week = $this->syncWeek(
-                    season:     $season,
+                    season: $season,
                     weekNumber: 1,
                     seasonType: 'postseason',
-                    name:       $this->translator->trans('ernestdefoe-picks.api.weeks.bowl_season'),
-                    startDate:  $startDate,
-                    endDate:    $endDate
+                    name: $this->translator->trans('ernestdefoe-picks.api.weeks.bowl_season'),
+                    startDate: $startDate,
+                    endDate: $endDate
                 );
 
                 if ($week->wasRecentlyCreated) {

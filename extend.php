@@ -42,7 +42,6 @@ use Resofire\Picks\Console\SyncEspnCommand;
 use Resofire\Picks\Console\SyncTeamsCommand;
 use Resofire\Picks\Console\UnlockWeeksCommand;
 use Resofire\Picks\Frontend\PicksPageContent;
-use Resofire\Picks\Listener;
 use Resofire\Picks\Service\Leagues\Leagues;
 
 $extenders = [
