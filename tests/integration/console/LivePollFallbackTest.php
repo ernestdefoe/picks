@@ -99,6 +99,10 @@ class LivePollFallbackTest extends ConsoleTestCase
         $this->assertSame([29, 23, 'home'], [(int) $game->home_score, (int) $game->away_score, $game->result]);
         $this->assertSame(1, (int) $this->database()->table('picks_picks')->where('id', 1)->value('is_correct'), 'the pick was scored');
 
+        // The settings page says when ESPN refused, and why.
+        $refused = json_decode((string) $this->database()->table('settings')->where('key', 'ernestdefoe-picks.espn_last_error')->value('value'), true);
+        $this->assertStringContainsString('HTTP 403', $refused['why'] ?? '');
+
         // A game still being played is left for the live poll, whatever CFBD says.
         $this->assertSame('closed', $this->event(2)->status);
         $this->assertNull($this->event(2)->home_score);
@@ -123,11 +127,13 @@ class LivePollFallbackTest extends ConsoleTestCase
                 ],
             ]],
         ]]]);
+        $this->setting('ernestdefoe-picks.espn_last_error', '{"at":"2026-12-17T00:00:00+00:00","why":"HTTP 403"}');
         $this->service(new MockHandler([new Response(200, [], $scoreboard)]), new MockHandler([]));
 
         $output = $this->runCommand(['command' => 'picks:poll-scores']);
 
         $this->assertStringNotContainsString('No active games', $output);
         $this->assertSame('finished', $this->event(1)->status);
+        $this->assertNull($this->database()->table('settings')->where('key', 'ernestdefoe-picks.espn_last_error')->value('value'), 'ESPN answered: the notice goes');
     }
 }

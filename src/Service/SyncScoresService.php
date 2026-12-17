@@ -34,6 +34,9 @@ class SyncScoresService
     /** CFBD's free plan is about 1,000 calls a month: one call per week per half hour, at most. */
     private const CFBD_FALLBACK_SECONDS = 1800;
 
+    /** The last time ESPN refused the live poll, for the settings page; cleared when it gets through. */
+    public const ESPN_ERROR_SETTING = 'ernestdefoe-picks.espn_last_error';
+
     /** How often a refused poll is written to the log: it runs every minute. */
     private const ESPN_FAILURE_LOG_SECONDS = 3600;
 
@@ -199,6 +202,10 @@ class SyncScoresService
 
         if ($response === null) {
             throw new \RuntimeException($this->translator->trans('ernestdefoe-picks.api.errors.espn_scoreboard_failed', ['error' => $this->lastError ?? $this->translator->trans('ernestdefoe-picks.api.errors.no_detail')]));
+        }
+
+        if ($this->settings->get(self::ESPN_ERROR_SETTING)) {
+            $this->settings->delete(self::ESPN_ERROR_SETTING);
         }
 
         $events = $response['events'] ?? [];
@@ -445,6 +452,8 @@ class SyncScoresService
         if ($this->cache && ! $this->cache->has('picks.espn.failure_logged')) {
             $this->cache->put('picks.espn.failure_logged', true, self::ESPN_FAILURE_LOG_SECONDS);
             $this->log->warning('[picks] the live score poll could not read ESPN ('.$why.'); finished games are taken from CFBD instead while this lasts.');
+            // Shown on the settings page until the poll gets through again.
+            $this->settings->set(self::ESPN_ERROR_SETTING, json_encode(['at' => Carbon::now()->toIso8601String(), 'why' => mb_substr((string) preg_replace('~ from https?://\S+~', '', $why), 0, 200)]));
         }
 
         return $this->finalsFromCfbd();

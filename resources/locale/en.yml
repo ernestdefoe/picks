@@ -210,6 +210,9 @@ ernestdefoe-picks:
       espn_polling_enabled: Enable ESPN live score polling
       espn_polling_help: When enabled, the server will poll ESPN every 5 minutes on game days to update live scores automatically.
       polling_note: Live polling runs via the server scheduler every 5 minutes. Requires schedule:work to be running (Supervisor). Enable this only during the season.
+      espn_refused: "ESPN refused this server's live score requests {time} ({why})."
+      espn_refused_cfbd: Finished games are taken from CFBD instead until ESPN answers again.
+      cfbd_fallback_needs_key: "Add a free CFBD API key on the Sync & Settings tab. ESPN refuses some servers, and with a key Picks still gets every final from CFBD when that happens; without one, results wait until someone syncs them by hand."
 
     games:
       total_label: games

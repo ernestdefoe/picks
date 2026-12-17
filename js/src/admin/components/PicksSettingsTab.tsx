@@ -377,6 +377,8 @@ export default class PicksSettingsTab extends Component {
               <i className="fas fa-info-circle" /> {app.translator.trans('ernestdefoe-picks.admin.settings.polling_note')}
             </p>
           </div>
+
+          {this.pollingStatus()}
         </div>
 
         {this.saveResult && <div className="PicksAlert PicksAlert--info">{this.saveResult}</div>}
@@ -388,5 +390,37 @@ export default class PicksSettingsTab extends Component {
         </div>
       </div>
     );
+  }
+
+  /**
+   * When ESPN last refused this server, and whether CFBD can stand in: the
+   * poll takes finals from CFBD while ESPN refuses, but only with a CFBD key.
+   */
+  pollingStatus() {
+    const s = app.data.settings;
+    let refused: { at?: string; why?: string } | null = null;
+
+    try {
+      refused = s['ernestdefoe-picks.espn_last_error'] ? JSON.parse(s['ernestdefoe-picks.espn_last_error']) : null;
+    } catch {
+      refused = null;
+    }
+
+    const hasKey = !!(s['ernestdefoe-picks.cfbd_api_key'] || '').trim();
+
+    return [
+      refused && (
+        <div className="PicksAlert PicksAlert--error">
+          {app.translator.trans('ernestdefoe-picks.admin.settings.espn_refused', {
+            time: refused.at ? dayjs(refused.at).fromNow() : '',
+            why: refused.why || '',
+          })}{' '}
+          {hasKey ? app.translator.trans('ernestdefoe-picks.admin.settings.espn_refused_cfbd') : ''}
+        </div>
+      ),
+      this.espnPollingEnabled && !hasKey && (
+        <div className="PicksAlert PicksAlert--info">{app.translator.trans('ernestdefoe-picks.admin.settings.cfbd_fallback_needs_key')}</div>
+      ),
+    ];
   }
 }
