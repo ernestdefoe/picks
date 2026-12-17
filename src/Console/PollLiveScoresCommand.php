@@ -50,6 +50,7 @@ class PollLiveScoresCommand extends AbstractCommand
             $result = $this->syncScoresService->syncFromEspn();
         } catch (\RuntimeException $e) {
             $this->output->writeln('<error>'.$e->getMessage().'</error>');
+            $this->info('Finished from CFBD instead: '.$this->syncScoresService->espnFailed($e->getMessage()).'.');
 
             return 1;
         }
@@ -67,18 +68,27 @@ class PollLiveScoresCommand extends AbstractCommand
      * Returns true if there are any games scheduled for today or currently in-progress.
      * This prevents unnecessary ESPN API calls on non-game days.
      */
+    /**
+     * Whether a game is on today, under way, or should have finished and has not.
+     *
+     * 🚨 The last of those is what kept a final from ever arriving. A game the
+     * poll never saw start (ESPN refusing this host, or ESPN late to flip it to
+     * "in") is still "scheduled" or "closed" after midnight UTC, so it was no
+     * longer "today", the poll stopped, and the game stayed unfinished for good
+     * (Wil Vincent's bowls, 2026-12-16). A closed game today did not count
+     * either. Both now keep the poll running, for a day and a half at most.
+     */
     private function hasActiveGamesToday(): bool
     {
         $now = Carbon::now();
-        $today = $now->toDateString();
+        $waiting = [PickEvent::STATUS_SCHEDULED, PickEvent::STATUS_CLOSED];
 
-        return PickEvent::where(function ($q) use ($today) {
-            // Games scheduled for today
-            $q->whereDate('match_date', $today)
-              ->where('status', PickEvent::STATUS_SCHEDULED);
-        })->orWhere(function ($q) {
-            // Games currently in-progress
-            $q->where('status', 'in_progress');
-        })->exists();
+        return PickEvent::query()
+            ->where(fn ($q) => $q->whereIn('status', $waiting)->where(
+                fn ($q) => $q->whereDate('match_date', $now->toDateString())
+                    ->orWhereBetween('match_date', [$now->copy()->subHours(SyncScoresService::OVERDUE_WITHIN_HOURS), $now])
+            ))
+            ->orWhere('status', PickEvent::STATUS_IN_PROGRESS)
+            ->exists();
     }
 }

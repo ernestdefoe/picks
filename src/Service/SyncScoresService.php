@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Flarum\Locale\TranslatorInterface;
 use Flarum\Settings\SettingsRepositoryInterface;
 use GuzzleHttp\Client as HttpClient;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Support\Arr;
 use Psr\Log\LoggerInterface;
@@ -15,6 +16,7 @@ use Resofire\Picks\Confidence\ConfidencePick;
 use Resofire\Picks\Jobs\ScorePicksJob;
 use Resofire\Picks\Pick;
 use Resofire\Picks\PickEvent;
+use Resofire\Picks\Service\Leagues\Leagues;
 use Resofire\Picks\Service\Providers\EspnProvider;
 use Resofire\Picks\Week;
 
@@ -23,6 +25,18 @@ class SyncScoresService
     /** ESPN scoreboard fetch timeout (seconds). */
     private const ESPN_TIMEOUT = 15;
 
+    /** A game that kicked off this long ago without a final is overdue... */
+    public const OVERDUE_AFTER_HOURS = 3;
+
+    /** ...until this long after kickoff; past that it is a postponement for an admin, not a sync. */
+    public const OVERDUE_WITHIN_HOURS = 36;
+
+    /** CFBD's free plan is about 1,000 calls a month: one call per week per half hour, at most. */
+    private const CFBD_FALLBACK_SECONDS = 1800;
+
+    /** How often a refused poll is written to the log: it runs every minute. */
+    private const ESPN_FAILURE_LOG_SECONDS = 3600;
+
     public function __construct(
         protected CfbdService $cfbd,
         protected SettingsRepositoryInterface $settings,
@@ -30,7 +44,8 @@ class SyncScoresService
         protected HttpClient $http,
         protected TranslatorInterface $translator,
         protected ConfidenceContest $contest,
-        protected LoggerInterface $log
+        protected LoggerInterface $log,
+        protected ?Cache $cache = null
     ) {
     }
 
@@ -410,6 +425,122 @@ class SyncScoresService
         );
 
         return compact('updated', 'finished', 'skipped');
+    }
+
+    /**
+     * The live poll could not read ESPN: say so, and take the finals from CFBD.
+     *
+     * 🚨 ESPN's CDN refuses some hosts outright (HTTP 403): an Oracle Cloud
+     * server for the ESPN ticker, a Fasthosts one for this board (Wil Vincent,
+     * 2026-12-16). The poll then failed every minute into the scheduler's
+     * /dev/null, and bowl games sat on "scheduled" long after the final
+     * whistle, with nothing anywhere saying why. The log now says why, once an
+     * hour, and CFBD, a different host the board already has a key for,
+     * supplies the finals.
+     *
+     * @return int games finished from CFBD
+     */
+    public function espnFailed(string $why): int
+    {
+        if ($this->cache && ! $this->cache->has('picks.espn.failure_logged')) {
+            $this->cache->put('picks.espn.failure_logged', true, self::ESPN_FAILURE_LOG_SECONDS);
+            $this->log->warning('[picks] the live score poll could not read ESPN ('.$why.'); finished games are taken from CFBD instead while this lasts.');
+        }
+
+        return $this->finalsFromCfbd();
+    }
+
+    /**
+     * Finals from CFBD for college games that should be over and are not.
+     *
+     * Only games between OVERDUE_AFTER_HOURS and OVERDUE_WITHIN_HOURS past
+     * kickoff, and only one CFBD call per week per half hour, so a board that
+     * ESPN refuses all season stays inside CFBD's free plan. Without a CFBD key
+     * there is nothing to ask.
+     *
+     * @return int games finished
+     */
+    public function finalsFromCfbd(?Carbon $now = null): int
+    {
+        if (trim((string) $this->settings->get('ernestdefoe-picks.cfbd_api_key', '')) === '') {
+            return 0;
+        }
+
+        $now = ($now ?? Carbon::now())->copy()->utc();
+
+        $overdue = PickEvent::query()
+            ->with('week.season')
+            ->whereIn('status', [PickEvent::STATUS_SCHEDULED, PickEvent::STATUS_CLOSED, PickEvent::STATUS_IN_PROGRESS])
+            ->whereNotNull('cfbd_id')
+            ->whereBetween('match_date', [$now->copy()->subHours(self::OVERDUE_WITHIN_HOURS), $now->copy()->subHours(self::OVERDUE_AFTER_HOURS)])
+            ->get()
+            // CFBD is college football only; a season from before the league column is college too.
+            ->filter(fn (PickEvent $e) => $e->week && $e->week->season && in_array((string) $e->week->season->league, [Leagues::DEFAULT, ''], true))
+            ->groupBy(fn (PickEvent $e) => $e->week->season->year.'.'.$e->week->season_type.'.'.$e->week->week_number);
+
+        if ($overdue->isEmpty()) {
+            return 0;
+        }
+
+        // Scored when picked, or when in a Confidence contest (its final can settle the tiebreaker).
+        $ids = $overdue->flatten()->pluck('id');
+        $withPicks = Pick::query()->whereIn('event_id', $ids)->distinct()->pluck('event_id')
+            ->merge(ConfidenceGame::query()->whereIn('event_id', $ids)->pluck('event_id'))
+            ->merge(ConfidencePick::query()->whereIn('event_id', $ids)->distinct()->pluck('event_id'))
+            ->unique()
+            ->flip();
+        $finished = 0;
+        $weekIds = [];
+
+        foreach ($overdue as $key => $events) {
+            if ($this->cache) {
+                if ($this->cache->has('picks.cfbd.finals.'.$key)) {
+                    continue;
+                }
+                $this->cache->put('picks.cfbd.finals.'.$key, true, self::CFBD_FALLBACK_SECONDS);
+            }
+
+            $week = $events->first()->week;
+
+            try {
+                $games = $this->cfbd->fetchGames((int) $week->season->year, (string) $week->season_type, (int) $week->week_number);
+            } catch (CfbdPausedException) {
+                break;
+            } catch (\RuntimeException $e) {
+                $this->log->warning('[picks] CFBD finals for '.$key.' failed: '.$e->getMessage());
+                continue;
+            }
+
+            $byCfbdId = $events->keyBy('cfbd_id');
+
+            foreach ($games as $game) {
+                $event = $byCfbdId->get(Arr::get($game, 'id'));
+                $home = Arr::get($game, 'homePoints');
+                $away = Arr::get($game, 'awayPoints');
+
+                if (! $event || ! Arr::get($game, 'completed') || $home === null || $away === null) {
+                    continue;
+                }
+
+                $event->home_score = (int) $home;
+                $event->away_score = (int) $away;
+                $event->status = PickEvent::STATUS_FINISHED;
+                $event->result = $event->calculateResult();
+                $event->save();
+                $finished++;
+                $weekIds[$event->week_id] = true;
+
+                if ($withPicks->has($event->id)) {
+                    $this->queue->push(new ScorePicksJob($event->id));
+                }
+            }
+        }
+
+        foreach (array_keys($weekIds) as $weekId) {
+            $this->maybeUnlockNextWeek($weekId);
+        }
+
+        return $finished;
     }
 
     /**

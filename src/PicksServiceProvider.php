@@ -7,6 +7,7 @@ use Flarum\Locale\TranslatorInterface;
 use Flarum\Settings\SettingsRepositoryInterface;
 use GuzzleHttp\Client as HttpClient;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Queue\Queue;
 use Psr\Log\LoggerInterface;
 use Resofire\Picks\Confidence\ConfidenceContest;
@@ -35,7 +36,8 @@ class PicksServiceProvider extends AbstractServiceProvider
                 $container->make(HttpClient::class),
                 $container->make(TranslatorInterface::class),
                 $container->make(ConfidenceContest::class),
-                $container->make(LoggerInterface::class)
+                $container->make(LoggerInterface::class),
+                $container->make(Cache::class)
             );
         });
 
