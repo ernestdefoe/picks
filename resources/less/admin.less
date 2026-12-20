@@ -15,7 +15,7 @@
   .PicksAdminPage-tab {
     white-space: nowrap;
     flex-shrink: 0;
-    i { margin-right: 6px; }
+    i { margin-inline-end: 6px; }
   }
 }
 
@@ -35,7 +35,7 @@
     font-weight: 600;
     margin: 0 0 4px;
     color: var(--body-color);
-    i { margin-right: 8px; color: var(--muted-color); }
+    i { margin-inline-end: 8px; color: var(--muted-color); }
   }
 }
 
@@ -77,12 +77,12 @@
 
   &--info {
     background: var(--control-bg);
-    border-left: 3px solid var(--primary-color);
+    border-inline-start: 3px solid var(--primary-color);
   }
 
   &--error {
     background: rgba(163, 45, 45, 0.08);
-    border-left: 3px solid #a32d2d;
+    border-inline-start: 3px solid #a32d2d;
     // The theme's text colour: the dark red was unreadable on a dark admin.
     color: var(--text-color);
   }
@@ -443,7 +443,7 @@
     font-weight: 500;
   }
 
-  &-right { text-align: right; }
+  &-right { text-align: end; }
 
   &-pts {
     font-weight: 600;
@@ -507,7 +507,7 @@
     font-weight: 600;
     color: #a32d2d;
     margin: 0 0 8px;
-    i { margin-right: 6px; }
+    i { margin-inline-end: 6px; }
   }
 
   &-description {
@@ -646,7 +646,7 @@
       font-size: 12px;
       flex: 1 1 auto;
       text-align: center;
-      i { margin-right: 4px; }
+      i { margin-inline-end: 4px; }
     }
   }
 }
@@ -726,7 +726,7 @@
     color: var(--muted-color);
     margin-bottom: 12px;
 
-    i { margin-right: 6px; }
+    i { margin-inline-end: 6px; }
   }
 }
 
@@ -736,7 +736,7 @@
   color: var(--muted-color);
   margin-top: 8px;
 
-  i { margin-right: 4px; }
+  i { margin-inline-end: 4px; }
   strong { color: var(--body-color); }
 }
 
@@ -806,7 +806,7 @@
   color: var(--muted-color);
   flex-shrink: 0;
   width: 90px;
-  text-align: right;
+  text-align: end;
 }
 
 .PicksStats-contestedTotal {
@@ -814,7 +814,7 @@
   color: var(--muted-color);
   flex-shrink: 0;
   width: 60px;
-  text-align: right;
+  text-align: end;
 }
 
 // ─── Dark mode logo swapping (Teams tab) ─────────────────────
@@ -982,4 +982,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .PicksC10Admin-list.is-sorting .PicksC10Admin-row { transition: none; }
+}
+
+// Right-to-left: the games pager's arrows point the reading direction.
+:dir(rtl) .PicksPagination :is(.fa-chevron-left, .fa-chevron-right) {
+  transform: scaleX(-1);
 }

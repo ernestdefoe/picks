@@ -34,7 +34,7 @@
   margin-bottom: -1px;
   transition: color 0.12s;
 
-  i { margin-right: 6px; }
+  i { margin-inline-end: 6px; }
 
   &:hover { color: var(--body-color); }
 
@@ -71,7 +71,7 @@
   }
 
   &-thisWeek {
-    margin-right: 4px;
+    margin-inline-end: 4px;
   }
 }
 
@@ -344,7 +344,7 @@
   font-weight: 600;
   background: color-mix(in srgb, var(--primary-color) 8%, transparent);
   color: var(--primary-color);
-  border-left: 3px solid var(--primary-color);
+  border-inline-start: 3px solid var(--primary-color);
 
   i { flex-shrink: 0; }
 }
@@ -392,7 +392,7 @@
     gap: 8px;
   }
 
-  &-right { text-align: right; }
+  &-right { text-align: end; }
 
   &-pts { font-weight: 500; color: var(--body-color); }
   &-wl  { color: var(--muted-color); }
@@ -459,7 +459,7 @@
     font-size: 12px;
 
     // Hide tab label text on very small screens, keep icon
-    i { margin-right: 0; }
+    i { margin-inline-end: 0; }
     // Keep text but shrink it
   }
 
@@ -659,7 +659,7 @@
   color: #d68910;
   margin-bottom: 1rem;
 
-  i { margin-right: 6px; }
+  i { margin-inline-end: 6px; }
 }
 // ============================================================
 // Picks — Profile page & Leaderboard History additions
@@ -847,7 +847,7 @@ button.Picks-season-header {
   background: none;
   font: inherit;
   color: inherit;
-  text-align: left;
+  text-align: start;
 
   &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
 }
@@ -909,7 +909,7 @@ button.Picks-season-header {
   border-radius: 20px;
   background: rgba(39, 174, 96, 0.15);
   color: #1e8449;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   vertical-align: middle;
 }
 
@@ -920,7 +920,7 @@ button.Picks-season-header {
 }
 
 .Picks-season-stat {
-  text-align: right;
+  text-align: end;
 
   &Val {
     font-size: 15px;
@@ -958,7 +958,7 @@ button.Picks-season-header {
     font-size: 11px;
     font-weight: 600;
     color: var(--muted-color);
-    text-align: left;
+    text-align: start;
     padding: 0.55rem 1.1rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -975,7 +975,7 @@ button.Picks-season-header {
   tr:last-child td { border-bottom: none; }
 
   &-r {
-    text-align: right;
+    text-align: end;
   }
 }
 
@@ -1268,7 +1268,7 @@ button.Picks-season-header {
 .PicksBoardBlock-pts {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 /*
@@ -1385,7 +1385,8 @@ button.Picks-season-header {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px 10px 6px;
+  padding-block: 10px;
+  padding-inline: 6px 12px;
   border: 1px solid var(--control-bg);
   border-radius: 12px;
   background: var(--body-bg);
@@ -1504,7 +1505,7 @@ button.Picks-season-header {
 
     .Select-caret {
       position: absolute;
-      right: 10px;
+      inset-inline-end: 10px;
       top: 50%;
       transform: translateY(-50%);
       margin: 0;
@@ -1518,7 +1519,8 @@ button.Picks-season-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 6px 6px;
+  padding-block: 6px;
+  padding-inline: 6px 10px;
   border: 1px solid var(--control-bg);
   border-radius: 8px;
   background: var(--control-bg);
@@ -1622,11 +1624,12 @@ button.Picks-season-header {
         width: 54px;
         min-width: 0;
         height: 34px;
-        padding: 0 22px 0 10px;
+        padding-block: 0;
+        padding-inline: 10px 22px;
         line-height: 34px;
       }
 
-      .Select-caret { right: 7px; }
+      .Select-caret { inset-inline-end: 7px; }
     }
   }
 
@@ -1636,4 +1639,17 @@ button.Picks-season-header {
 
 @media (prefers-reduced-motion: reduce) {
   .C10-list.is-sorting .C10Row { transition: none; }
+}
+
+// Right-to-left: the week arrows point the reading direction, the podium edge
+// sits on the reading-start side, and the loading sheen sweeps the reading way
+// (reduced motion still stops it).
+:dir(rtl) .PicksWeekNav-arrows :is(.fa-chevron-left, .fa-chevron-right) {
+  transform: scaleX(-1);
+}
+.PicksBoardBlock-row--podium:dir(rtl) {
+  box-shadow: inset -3px 0 0 var(--primary-color);
+}
+.PicksSkeleton-bar:dir(rtl) {
+  animation-direction: reverse;
 }
