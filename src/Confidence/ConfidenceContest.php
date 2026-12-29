@@ -8,6 +8,7 @@ use Flarum\User\User;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Collection;
 use Resofire\Picks\PickEvent;
+use Resofire\Picks\Pictures;
 use Resofire\Picks\Week;
 
 /**
@@ -27,7 +28,8 @@ class ConfidenceContest
 
     public function __construct(
         protected SettingsRepositoryInterface $settings,
-        protected ConnectionInterface $db
+        protected ConnectionInterface $db,
+        protected Pictures $pictures
     ) {
     }
 
@@ -530,7 +532,7 @@ class ConfidenceContest
                 'user_id' => $line['user_id'],
                 'username' => $user?->username,
                 'display_name' => $user->display_name ?? $user?->username,
-                'avatar_url' => $user?->avatar_url,
+                'avatar_url' => $this->pictures->of($user),
                 'total_points' => $line['points'],
                 'total_picks' => $line['picks'],
                 'correct_picks' => $line['correct'],
@@ -582,7 +584,7 @@ class ConfidenceContest
                 'user_id' => (int) $s->user_id,
                 'username' => $s->user?->username,
                 'display_name' => $s->user->display_name ?? $s->user?->username,
-                'avatar_url' => $s->user?->avatar_url,
+                'avatar_url' => $this->pictures->of($s->user),
                 'total_points' => (int) $s->total_points,
                 'total_picks' => (int) $s->total_picks,
                 'correct_picks' => (int) $s->correct_picks,

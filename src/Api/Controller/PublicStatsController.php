@@ -11,6 +11,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Resofire\Picks\Pick;
+use Resofire\Picks\Pictures;
 use Resofire\Picks\Service\CurrentSeasonService;
 use Resofire\Picks\Service\PickStatsService;
 use Resofire\Picks\Team;
@@ -25,7 +26,8 @@ class PublicStatsController implements RequestHandlerInterface
         protected SettingsRepositoryInterface $settings,
         protected CurrentSeasonService $currentSeason,
         protected CacheRepository $cache,
-        protected PickStatsService $pickStats
+        protected PickStatsService $pickStats,
+        protected Pictures $pictures
     ) {
     }
 
@@ -109,7 +111,7 @@ class PublicStatsController implements RequestHandlerInterface
         if ($topScore && $topScore->user) {
             $seasonLeader = [
                 'display_name' => $topScore->user->display_name ?? $topScore->user->username,
-                'avatar_url' => $topScore->user->avatar_url,
+                'avatar_url' => $this->pictures->of($topScore->user),
                 'total_points' => $topScore->total_points,
                 'accuracy' => $topScore->accuracy,
             ];

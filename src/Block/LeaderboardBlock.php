@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Resofire\Picks\Block;
 
 use Ernestdefoe\PageBuilder\Block\AbstractBlock;
-use Flarum\Foundation\Config;
 use Flarum\Locale\TranslatorInterface;
 use Flarum\User\User;
 use Illuminate\Database\ConnectionInterface;
+use Resofire\Picks\Pictures;
 
 /**
  * The pick'em standings, as a Page Builder block.
@@ -23,7 +23,7 @@ class LeaderboardBlock extends AbstractBlock
     public function __construct(
         protected ConnectionInterface $db,
         protected TranslatorInterface $translator,
-        protected Config $config
+        protected Pictures $pictures
     ) {
     }
 
@@ -122,7 +122,6 @@ class LeaderboardBlock extends AbstractBlock
             ->get([
                 'u.id as id',
                 'u.username',
-                'u.avatar_url',
                 's.total_points',
                 's.total_picks',
                 's.correct_picks',
@@ -137,13 +136,15 @@ class LeaderboardBlock extends AbstractBlock
          * placed on a page, which is how it took the whole front page down.
          *
          * One extra query for the whole table, resolved through the model so
-         * whatever the site uses for display names is what appears.
+         * whatever the site uses for display names and pictures is what appears.
          */
         $names = [];
+        $pictures = [];
 
         if (count($rows)) {
             foreach (\Flarum\User\User::query()->whereIn('id', $rows->pluck('id')->all())->get() as $user) {
                 $names[(int) $user->id] = (string) $user->display_name;
+                $pictures[(int) $user->id] = $this->pictures->of($user);
             }
         }
 
@@ -156,9 +157,7 @@ class LeaderboardBlock extends AbstractBlock
                 'id' => (int) $row->id,
                 'username' => (string) $row->username,
                 'displayName' => $names[(int) $row->id] ?? (string) $row->username,
-                'avatarUrl' => $row->avatar_url
-                    ? $this->avatar((string) $row->avatar_url)
-                    : null,
+                'avatarUrl' => $pictures[(int) $row->id] ?? null,
                 'points' => (int) $row->total_points,
                 'correct' => (int) $row->correct_picks,
                 'total' => (int) $row->total_picks,
@@ -167,22 +166,5 @@ class LeaderboardBlock extends AbstractBlock
         }
 
         return ['rows' => $out];
-    }
-
-    /**
-     * An avatar filename, as the URL the browser needs.
-     *
-     * 🚨 Core stores only the file name in `avatar_url` and builds the URL from
-     * the assets path at serialisation time. This block bypasses the serialiser
-     * — it answers with a flat array — so it has to do the same job, and a
-     * filename handed to an `<img>` renders as a broken image on every row.
-     */
-    protected function avatar(string $name): string
-    {
-        if (preg_match('#^https?://#i', $name)) {
-            return $name;
-        }
-
-        return rtrim((string) $this->config->url(), '/').'/assets/avatars/'.$name;
     }
 }

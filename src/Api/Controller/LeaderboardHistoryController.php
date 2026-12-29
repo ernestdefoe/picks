@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
+use Resofire\Picks\Pictures;
 use Resofire\Picks\Season;
 use Resofire\Picks\Service\CurrentSeasonService;
 use Resofire\Picks\UserScore;
@@ -30,7 +31,8 @@ class LeaderboardHistoryController implements RequestHandlerInterface
     public function __construct(
         protected CurrentSeasonService $currentSeason,
         protected LoggerInterface $log,
-        protected TranslatorInterface $translator
+        protected TranslatorInterface $translator,
+        protected Pictures $pictures
     ) {
     }
 
@@ -84,7 +86,7 @@ class LeaderboardHistoryController implements RequestHandlerInterface
                         'user_id' => (int) $score->user_id,
                         'username' => $score->user?->username,
                         'display_name' => $score->user->display_name ?? $score->user?->username,
-                        'avatar_url' => $score->user?->avatar_url,
+                        'avatar_url' => $this->pictures->of($score->user),
                         'total_picks' => (int) $score->total_picks,
                         'correct_picks' => (int) $score->correct_picks,
                         'total_points' => (int) $score->total_points,

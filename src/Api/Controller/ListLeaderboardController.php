@@ -9,12 +9,14 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Resofire\Picks\Pictures;
 use Resofire\Picks\UserScore;
 
 class ListLeaderboardController implements RequestHandlerInterface
 {
     public function __construct(
-        protected TranslatorInterface $translator
+        protected TranslatorInterface $translator,
+        protected Pictures $pictures
     ) {
     }
 
@@ -78,7 +80,7 @@ class ListLeaderboardController implements RequestHandlerInterface
                 'user_id' => $score->user_id,
                 'username' => $score->user?->username,
                 'display_name' => $score->user->display_name ?? $score->user?->username,
-                'avatar_url' => $score->user?->avatar_url,
+                'avatar_url' => $this->pictures->of($score->user),
                 'total_points' => $score->total_points,
                 'total_picks' => $score->total_picks,
                 'correct_picks' => $score->correct_picks,

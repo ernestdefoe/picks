@@ -5,7 +5,9 @@ namespace Resofire\Picks\Tests\integration\api;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Resofire\Picks\Block\LeaderboardBlock;
 use Resofire\Picks\Confidence\ConfidenceContest;
 use Resofire\Picks\Tests\integration\SeedsPicks;
 
@@ -54,7 +56,16 @@ class LeaderboardPicturesTest extends TestCase
             'season leader' => [3 => $get('/api/picks/public-stats')['season_leader']['avatar_url']],
             'confidence' => $pictures($contest->standings('s1')),
             'confidence, all time' => $pictures($contest->allTimeStandings()),
+            'page builder block' => array_column($this->block()['rows'], 'avatarUrl', 'id'),
         ];
+    }
+
+    /** The Page Builder block; Page Builder itself is private, so its base class is the declaration PHPStan uses. */
+    private function block(): array
+    {
+        require_once __DIR__.'/../../phpstan/page-builder.php';
+
+        return $this->app()->getContainer()->make(LeaderboardBlock::class)->resolve([], User::query()->findOrFail(1));
     }
 
     #[Test]
@@ -64,5 +75,38 @@ class LeaderboardPicturesTest extends TestCase
             $this->assertStringEndsWith('/assets/avatars/own.png', (string) $pictures[3], $name);
             $this->assertNull($pictures[2] ?? null, $name);
         }
+    }
+
+    #[Test]
+    #[DataProvider('gravatarSettings')]
+    public function with_gravatar_every_leaderboard_shows_what_the_rest_of_the_forum_shows(string $address, array $settings)
+    {
+        $this->extension('ianm-gravatar', 'ernestdefoe-picks');
+        foreach ($settings as $key) {
+            $this->setting("ianm-gravatar.$key", true);
+        }
+
+        $leaderboards = $this->leaderboards();
+        $forum = [];
+        foreach ([2, 3] as $id) {
+            $forum[$id] = $this->body($this->call('GET', "/api/users/$id", 2))['data']['attributes']['avatarUrl'];
+        }
+        $this->assertStringContainsString($address, $forum[2]);
+
+        foreach ($leaderboards as $name => $pictures) {
+            foreach ($pictures as $id => $picture) {
+                $this->assertSame($forum[$id], $picture, "$name, member $id");
+            }
+        }
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function gravatarSettings(): array
+    {
+        return [
+            'as installed' => ['gravatar.com/avatar/'.md5('normal@machine.local'), []],
+            'instead of uploads' => ['gravatar.com/avatar/'.md5('normal@machine.local'), ['replace-flarum-custom']],
+            'through the forum' => ['/api/users/2/gravatar.jpg', ['proxy']],
+        ];
     }
 }

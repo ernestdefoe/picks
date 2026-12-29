@@ -307,6 +307,8 @@ $extenders[] = (new Extend\Conditional())
         new \Ernestdefoe\PageBuilder\Extend\PageBuilderBlock(
             \Resofire\Picks\Block\LeaderboardBlock::class
         ),
-    ]);
+    ])
+    // Members' pictures follow the Gravatar extension's settings.
+    ->whenExtensionEnabled('ianm-gravatar', fn () => [new Pictures()]);
 
 return $extenders;
