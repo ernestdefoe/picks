@@ -109,7 +109,7 @@ class PublicStatsController implements RequestHandlerInterface
         if ($topScore && $topScore->user) {
             $seasonLeader = [
                 'display_name' => $topScore->user->display_name ?? $topScore->user->username,
-                'avatar_url' => $topScore->user->avatarUrl,
+                'avatar_url' => $topScore->user->avatar_url,
                 'total_points' => $topScore->total_points,
                 'accuracy' => $topScore->accuracy,
             ];
