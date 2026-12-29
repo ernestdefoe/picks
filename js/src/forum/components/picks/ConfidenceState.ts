@@ -1,5 +1,6 @@
 import app from 'flarum/forum/app';
 import { moveItem } from '../../../common/sortable';
+import { failureOf, quietly, refused, type Failure } from './failure';
 import type { C10Board, C10Game, LeaderboardEntry, LeaderboardHistorySeason } from './types';
 
 /**
@@ -20,6 +21,7 @@ import type { C10Board, C10Game, LeaderboardEntry, LeaderboardHistorySeason } fr
 export default class ConfidenceState {
   board: C10Board | null = null;
   loading = false;
+  failed: Failure = null;
   weekId: number | null = null;
 
   /** Unlocked game ids, highest value first. */
@@ -35,13 +37,19 @@ export default class ConfidenceState {
   /** A save is on its way; a change made meanwhile waits for it, as it stood. */
   private inFlight = false;
   private queued: Record<string, unknown> | null = null;
+  /** The board that did not get through, for the one automatic retry and the button after it. */
+  private unsent: Record<string, unknown> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retried = false;
 
   leaderboard: LeaderboardEntry[] = [];
   lbLoading = false;
+  lbFailed: Failure = null;
   lbLoadedFor = '';
   history: LeaderboardHistorySeason[] = [];
   historyLoading = false;
   historyLoaded = false;
+  historyFailed: Failure = null;
 
   load(weekId: number | null): void {
     if (!weekId) return;
@@ -53,6 +61,7 @@ export default class ConfidenceState {
 
     this.weekId = weekId;
     this.loading = true;
+    this.failed = null;
     m.redraw();
 
     app
@@ -60,6 +69,7 @@ export default class ConfidenceState {
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/confidence',
         params: { week_id: weekId },
+        ...quietly,
       })
       .then((r) => {
         if (this.weekId !== weekId) return;
@@ -67,7 +77,9 @@ export default class ConfidenceState {
         this.loading = false;
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        if (this.weekId !== weekId) return;
+        this.failed = failureOf(e);
         this.loading = false;
         m.redraw();
       });
@@ -179,6 +191,7 @@ export default class ConfidenceState {
   private changed(): void {
     this.saved = false;
     this.error = null;
+    this.retried = false;
     m.redraw();
 
     if (this.timer) clearTimeout(this.timer);
@@ -207,7 +220,7 @@ export default class ConfidenceState {
 
   /** A change is waiting for its moment to save. */
   pending(): boolean {
-    return this.timer !== null;
+    return this.timer !== null || this.retryTimer !== null;
   }
 
   /**
@@ -219,11 +232,12 @@ export default class ConfidenceState {
    * after the page has gone, which an XHR does not.
    */
   flush(): void {
-    if (!this.timer) return;
-    clearTimeout(this.timer);
-    this.timer = null;
+    if (!this.pending()) return;
 
-    const body = this.payload();
+    const body = this.timer ? this.payload() : this.unsent;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.takeUnsent();
     if (!body) return;
 
     try {
@@ -243,8 +257,26 @@ export default class ConfidenceState {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
 
+    const unsent = this.takeUnsent();
     const body = this.payload();
+    // This week's board on screen replaces the copy of it that failed. Another
+    // week's copy is all there is of that change.
+    if (unsent && unsent.week_id !== body?.week_id) this.send(unsent);
     if (body) this.send(body);
+  }
+
+  /** "Try again", after the automatic retry failed too. */
+  retry(): void {
+    this.error = null;
+    this.save();
+  }
+
+  private takeUnsent(): Record<string, unknown> | null {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    const body = this.unsent;
+    this.unsent = null;
+    return body;
   }
 
   /**
@@ -278,13 +310,14 @@ export default class ConfidenceState {
         method: 'POST',
         url: app.forum.attribute('apiUrl') + '/picks/confidence',
         body,
-        errorHandler: () => {},
+        ...quietly,
       })
       .then((r) => {
         if (next()) return;
         this.saving = false;
-        this.saved = true;
-        this.error = null;
+        this.retried = false;
+        this.saved = !this.unsent;
+        this.error = this.unsent ? 'not_saved' : null;
         // Keep the member's layout; take only what the server counts — and
         // only for the week it was saved for, if the member has moved on.
         if (this.board && r.data && this.board.week_id === weekId) {
@@ -305,13 +338,35 @@ export default class ConfidenceState {
          * 🚨 No answer, or not one of ours (a dropped phone connection, a
          * server error): the board on screen is still what the member wants.
          * Reloading here threw their change away and showed the old board.
-         * Keep it, and send it again in a few seconds.
+         * Keep it, and send it again once in a few seconds. After that it is
+         * the member's button: a phone without a connection, or a member the
+         * server refuses, used to send the board every four seconds for as
+         * long as the page was open.
          */
         if (!code) {
+          const newer = this.queued;
+          const status = failureOf(e);
+
+          if (refused(status)) {
+            this.inFlight = false;
+            this.queued = null;
+            this.saving = false;
+            this.error = 'refused';
+            m.redraw();
+            return;
+          }
+
+          if (newer?.week_id !== weekId) this.unsent = body;
           if (next()) return;
+
           this.saving = false;
-          this.error = 'offline';
-          if (!this.timer && this.board?.week_id === weekId) this.timer = setTimeout(() => this.save(), 4000);
+          if (this.retried) {
+            this.error = 'not_saved';
+          } else {
+            this.retried = true;
+            this.error = 'offline';
+            this.retryTimer = setTimeout(() => this.save(), 4000);
+          }
           m.redraw();
           return;
         }
@@ -339,6 +394,7 @@ export default class ConfidenceState {
     const key = scope + ':' + id;
     this.lbLoadedFor = key;
     this.lbLoading = true;
+    this.lbFailed = null;
     m.redraw();
 
     app
@@ -346,6 +402,7 @@ export default class ConfidenceState {
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/confidence/leaderboard',
         params: scope === 'alltime' ? { scope } : scope === 'week' ? { scope, week_id: id } : { scope, season_id: id },
+        ...quietly,
       })
       .then((r) => {
         if (this.lbLoadedFor !== key) return;
@@ -353,7 +410,9 @@ export default class ConfidenceState {
         this.lbLoading = false;
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        if (this.lbLoadedFor !== key) return;
+        this.lbFailed = failureOf(e);
         this.lbLoading = false;
         m.redraw();
       });
@@ -362,12 +421,14 @@ export default class ConfidenceState {
   loadHistory(): void {
     if (this.historyLoading || this.historyLoaded) return;
     this.historyLoading = true;
+    this.historyFailed = null;
     m.redraw();
 
     app
       .request<{ seasons: LeaderboardHistorySeason[] }>({
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/confidence/history',
+        ...quietly,
       })
       .then((r) => {
         this.history = r.seasons || [];
@@ -375,7 +436,8 @@ export default class ConfidenceState {
         this.historyLoaded = true;
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        this.historyFailed = failureOf(e);
         this.historyLoading = false;
         m.redraw();
       });

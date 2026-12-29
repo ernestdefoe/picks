@@ -4,6 +4,7 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import type Mithril from 'mithril';
 import type PicksState from './PicksState';
 import ContestSwitch from './ContestSwitch';
+import LoadFailed from './LoadFailed';
 
 interface TabAttrs extends ComponentAttrs {
   state: PicksState;
@@ -14,6 +15,8 @@ export default class HistoryTab extends Component<TabAttrs> {
     const state = this.attrs.state;
     const c10 = state.historyContest === 'c10';
     const loading = c10 ? state.c10.historyLoading : state.lbHistoryLoading;
+    const failed = c10 ? state.c10.historyFailed : state.lbHistoryFailed;
+    const load = () => (c10 ? state.c10.loadHistory() : state.loadLeaderboardHistory());
     const seasons = c10 ? state.c10.history : state.lbHistory;
 
     return (
@@ -27,7 +30,9 @@ export default class HistoryTab extends Component<TabAttrs> {
 
         {loading && <LoadingIndicator />}
 
-        {!loading && seasons.length === 0 && (
+        {!loading && failed !== null && LoadFailed(failed, load)}
+
+        {!loading && failed === null && seasons.length === 0 && (
           <div className="PicksEmpty">
             {c10
               ? app.translator.trans('ernestdefoe-picks.forum.confidence.no_history')

@@ -4,6 +4,7 @@ import type Mithril from 'mithril';
 import type PicksState from './PicksState';
 import PicksSkeleton, { measure } from '../PicksSkeleton';
 import ContestSwitch from './ContestSwitch';
+import LoadFailed from './LoadFailed';
 import extractText from 'flarum/common/utils/extractText';
 
 interface TabAttrs extends ComponentAttrs {
@@ -97,6 +98,8 @@ export default class LeaderboardTab extends Component<TabAttrs> {
 
         {state.lbLoading ? (
           <PicksSkeleton surface="leaderboard" fallback={318} rows={6} variant="table" />
+        ) : state.lbFailed !== null ? (
+          LoadFailed(state.lbFailed, () => state.loadLeaderboard())
         ) : state.leaderboard.length === 0 ? (
           <div className="PicksEmpty">{emptyMessage()}</div>
         ) : (
@@ -184,6 +187,8 @@ export default class LeaderboardTab extends Component<TabAttrs> {
 
         {c10.lbLoading ? (
           <PicksSkeleton surface="c10-leaderboard" fallback={318} rows={6} variant="table" />
+        ) : c10.lbFailed !== null ? (
+          LoadFailed(c10.lbFailed, () => state.loadLeaderboard())
         ) : c10.leaderboard.length === 0 ? (
           <div className="PicksEmpty">{t('no_standings')}</div>
         ) : (

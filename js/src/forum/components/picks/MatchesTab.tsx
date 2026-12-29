@@ -3,6 +3,7 @@ import Component, { ComponentAttrs } from 'flarum/common/Component';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import type Mithril from 'mithril';
 import type PicksState from './PicksState';
+import LoadFailed from './LoadFailed';
 import type { Game } from './types';
 import WeekNav from './WeekNav';
 import crestUrl from '../../../common/crest';
@@ -35,7 +36,7 @@ export default class MatchesTab extends Component<TabAttrs> {
           </div>
         )}
 
-        {!state.weekOpen && !state.gamesLoading && state.games.length > 0 && (
+        {!state.weekOpen && !state.gamesLoading && state.gamesFailed === null && state.games.length > 0 && (
           <div className="PicksWeekLocked">
             <i className="fas fa-lock" /> {t('week_not_open')}
           </div>
@@ -43,6 +44,8 @@ export default class MatchesTab extends Component<TabAttrs> {
 
         {state.gamesLoading ? (
           <LoadingIndicator />
+        ) : state.gamesFailed !== null ? (
+          LoadFailed(state.gamesFailed, () => state.loadGames())
         ) : state.games.length === 0 ? (
           <div className="PicksEmpty">{app.translator.trans('ernestdefoe-picks.lib.messages.no_matches')}</div>
         ) : (

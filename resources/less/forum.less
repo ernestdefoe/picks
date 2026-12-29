@@ -426,6 +426,8 @@
   font-size: 14px;
 }
 
+.PicksEmpty--failed p { margin: 0 0 12px; }
+
 // ─── Rank movement arrows ─────────────────────────────────────
 .PicksMovement {
   font-size: 11px;
@@ -1349,6 +1351,18 @@ button.Picks-season-header {
 
 // 🚨 Not --alert-error-color: that is #fff on most themes.
 .C10-error { color: #A32D2D; }
+[data-theme^="dark"] .C10-error { color: #F09595; }
+
+// Beside the words of a failed save, on their line.
+.C10-retry.Button {
+  // A finger's height, without moving the line.
+  padding: 12px 6px;
+  margin: -12px 0;
+  height: auto;
+  font-size: inherit;
+  color: var(--primary-color);
+  text-decoration: underline;
+}
 
 .C10-heading {
   display: flex;

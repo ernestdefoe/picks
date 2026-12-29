@@ -4,8 +4,10 @@ import type Mithril from 'mithril';
 import type PicksState from './PicksState';
 import type { C10Game } from './types';
 import WeekNav from './WeekNav';
+import LoadFailed from './LoadFailed';
 import PicksSkeleton from '../PicksSkeleton';
 import { startDrag } from '../../../common/sortable';
+import Button from 'flarum/common/components/Button';
 import extractText from 'flarum/common/utils/extractText';
 import crestUrl from '../../../common/crest';
 import { matchupText, score, separator, sides } from '../../../common/matchup';
@@ -20,7 +22,7 @@ const t = (key: string, params?: Record<string, unknown>) => app.translator.tran
 const ts = (key: string, params?: Record<string, unknown>) => extractText(t(key, params));
 
 /** Refusal codes the server sends that have their own words. */
-const ERRORS = ['locked', 'duplicate_value', 'out_of_range', 'not_in_contest', 'bad_tiebreaker', 'disabled', 'offline'];
+const ERRORS = ['locked', 'duplicate_value', 'out_of_range', 'not_in_contest', 'bad_tiebreaker', 'disabled', 'offline', 'refused', 'not_saved'];
 
 /**
  * The member's Confidence board: the week's chosen games, a winner for each,
@@ -71,6 +73,8 @@ export default class ConfidenceTab extends Component<TabAttrs> {
 
         {c10.loading && !board ? (
           <PicksSkeleton surface="confidence" fallback={430} rows={4} />
+        ) : c10.failed !== null ? (
+          LoadFailed(c10.failed, () => c10.load(state.currentWeekId))
         ) : !board || board.games.length === 0 ? (
           <div className="PicksEmpty">{board?.week_open ? t('not_chosen') : t('chosen_when_open')}</div>
         ) : (
@@ -114,6 +118,11 @@ export default class ConfidenceTab extends Component<TabAttrs> {
             ) : c10.error ? (
               <span className="C10-error" role="alert">
                 {t('errors.' + (ERRORS.includes(c10.error) ? c10.error : 'generic'))}
+                {c10.error === 'not_saved' && (
+                  <Button className="Button Button--link C10-retry" onclick={() => c10.retry()}>
+                    {app.translator.trans('ernestdefoe-picks.lib.messages.try_again')}
+                  </Button>
+                )}
               </span>
             ) : c10.saved ? (
               t('saved')

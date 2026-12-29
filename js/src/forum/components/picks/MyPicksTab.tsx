@@ -3,6 +3,7 @@ import Component, { ComponentAttrs } from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import type Mithril from 'mithril';
 import type PicksState from './PicksState';
+import LoadFailed from './LoadFailed';
 import PicksSkeleton from '../PicksSkeleton';
 import crestUrl from '../../../common/crest';
 import { awayFirst, score, separator } from '../../../common/matchup';
@@ -44,7 +45,7 @@ export default class MyPicksTab extends Component<TabAttrs> {
           </div>
         </div>
 
-        {myGames.length > 0 && (
+        {state.gamesFailed === null && myGames.length > 0 && (
           <div className="PicksStatusBar">
             <span>
               {app.translator.trans('ernestdefoe-picks.lib.common.picked')}: <strong>{myGames.length}</strong>
@@ -63,6 +64,8 @@ export default class MyPicksTab extends Component<TabAttrs> {
 
         {state.gamesLoading ? (
           <PicksSkeleton surface="myPicks" fallback={295} rows={5} variant="rows" />
+        ) : state.gamesFailed !== null ? (
+          LoadFailed(state.gamesFailed, () => state.loadGames())
         ) : myGames.length === 0 ? (
           <div className="PicksEmpty">{app.translator.trans('ernestdefoe-picks.lib.messages.no_data')}</div>
         ) : (

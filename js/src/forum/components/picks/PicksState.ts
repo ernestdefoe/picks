@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import type { Game, WeekInfo, WeeksMeta, LeaderboardEntry, LeaderboardHistorySeason, LeaderboardContext } from './types';
 import ConfidenceState from './ConfidenceState';
+import { failureOf, quietly, type Failure } from './failure';
 
 /**
  * Shared state + data-loading/mutation for the picks page tabs.
@@ -14,6 +15,7 @@ export default class PicksState {
   activeTab: string = 'matches';
   weeks: WeekInfo[] = [];
   weeksLoaded: boolean = false;
+  weeksFailed: Failure = null;
   /** The week being VIEWED — not necessarily this week; see thisWeekId. */
   currentWeekId: number | null = null;
   /** This week, as the server works it out (WeekResource `isCurrent`). */
@@ -21,15 +23,18 @@ export default class PicksState {
   weekOpen: boolean = false;
   games: Game[] = [];
   gamesLoading: boolean = false;
+  gamesFailed: Failure = null;
   submitting: Record<number, boolean> = {};
   leaderboard: LeaderboardEntry[] = [];
   lbLoading: boolean = false;
+  lbFailed: Failure = null;
   lbScope: string = 'week';
   seasonId: number | null = null;
   weeksMeta: WeeksMeta = {};
 
   lbHistory: LeaderboardHistorySeason[] = [];
   lbHistoryLoading: boolean = false;
+  lbHistoryFailed: Failure = null;
   lbHistoryExpandedSeasons: Set<number> = new Set();
 
   /** The Confidence contest, beside the full board. */
@@ -43,8 +48,11 @@ export default class PicksState {
 
   /** Load weeks, pick the active week, then load its games. */
   init(weekIdParam: number): void {
+    this.weeksLoaded = false;
+    this.weeksFailed = null;
+
     app.store
-      .find<any[]>('picks-weeks')
+      .find<any[]>('picks-weeks', {}, undefined, quietly)
       .then((weeks: any[]) => {
         this.weeks = weeks
           .map((w: any) => ({
@@ -85,7 +93,8 @@ export default class PicksState {
         this.weeksLoaded = true;
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        this.weeksFailed = failureOf(e);
         this.weeksLoaded = true;
         m.redraw();
       });
@@ -131,6 +140,7 @@ export default class PicksState {
     }
 
     this.gamesLoading = true;
+    this.gamesFailed = null;
     m.redraw();
 
     app
@@ -138,6 +148,7 @@ export default class PicksState {
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/my-picks',
         params: { week_id: this.currentWeekId },
+        ...quietly,
       })
       .then((r) => {
         this.games = r.data || [];
@@ -147,7 +158,8 @@ export default class PicksState {
         this.applyPendingPick();
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        this.gamesFailed = failureOf(e);
         this.gamesLoading = false;
         m.redraw();
       });
@@ -160,6 +172,8 @@ export default class PicksState {
       this.c10.loadLeaderboard(scope, this.currentWeekId, this.seasonId ?? this.currentWeek()?.season_id ?? null);
       return;
     }
+
+    this.lbFailed = null;
 
     const isActive = !!this.currentWeekId || !!this.seasonId;
 
@@ -211,47 +225,57 @@ export default class PicksState {
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/leaderboard',
         params,
+        ...quietly,
       })
       .then((r) => {
         this.leaderboard = r.data || [];
         this.lbLoading = false;
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        this.lbFailed = failureOf(e);
         this.lbLoading = false;
         m.redraw();
       });
   }
 
-  loadLeaderboardContext(onComplete: () => void): void {
+  /** 🚨 `onLoaded` runs only with the context in hand: loadLeaderboard() asks for it again without one. */
+  loadLeaderboardContext(onLoaded: () => void): void {
     if (this.lbContextLoading) return;
     this.lbContextLoading = true;
+    this.lbLoading = true;
+    m.redraw();
 
     app
       .request<LeaderboardContext>({
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/leaderboard-context',
+        ...quietly,
       })
       .then((r) => {
         this.lbContext = r;
         this.lbContextLoading = false;
-        onComplete();
+        onLoaded();
       })
-      .catch(() => {
+      .catch((e) => {
         this.lbContextLoading = false;
-        onComplete();
+        this.lbFailed = failureOf(e);
+        this.lbLoading = false;
+        m.redraw();
       });
   }
 
   loadLeaderboardHistory(): void {
     if (this.lbHistoryLoading || this.lbHistory.length > 0) return;
     this.lbHistoryLoading = true;
+    this.lbHistoryFailed = null;
     m.redraw();
 
     app
       .request<{ seasons: LeaderboardHistorySeason[] }>({
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/picks/leaderboard-history',
+        ...quietly,
       })
       .then((r) => {
         this.lbHistory = r.seasons || [];
@@ -261,7 +285,8 @@ export default class PicksState {
         }
         m.redraw();
       })
-      .catch(() => {
+      .catch((e) => {
+        this.lbHistoryFailed = failureOf(e);
         this.lbHistoryLoading = false;
         m.redraw();
       });

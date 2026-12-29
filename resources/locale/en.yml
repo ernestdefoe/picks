@@ -373,7 +373,10 @@ ernestdefoe-picks:
       saved: Saved successfully.
       deleted: Deleted successfully.
       delete_confirm: Are you sure?
-      login_required: Please log in to participate.
+      members_only: Only members can see this.
+      no_permission: You don't have permission to see this.
+      load_failed: This couldn't be loaded.
+      try_again: Try again
 
     leagues:
       cfb: College football
@@ -461,6 +464,8 @@ ernestdefoe-picks:
         disabled: The Confidence contest has been turned off.
         generic: That did not save. Your board has been reloaded.
         offline: Not saved yet. Trying again…
+        not_saved: Not saved yet.
+        refused: Not saved. You may be signed out, or not allowed to make picks anymore.
     game:
       time_tba: time TBA
       locks_at: "picks lock {time}"

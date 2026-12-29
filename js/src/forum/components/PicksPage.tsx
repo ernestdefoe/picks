@@ -10,6 +10,7 @@ import MyPicksTab from './picks/MyPicksTab';
 import LeaderboardTab from './picks/LeaderboardTab';
 import HistoryTab from './picks/HistoryTab';
 import ConfidenceTab from './picks/ConfidenceTab';
+import LoadFailed from './picks/LoadFailed';
 import PicksSkeleton from './PicksSkeleton';
 import { claimWaymarkRoutes, waymark } from '../waymark';
 
@@ -28,7 +29,16 @@ export default class PicksPage extends Page {
 
     app.setTitle(this.title());
 
-    this.picksState.init(parseInt(String(m.route.param('weekId') ?? ''), 10));
+    this.load();
+  }
+
+  /** Without the permission the server refuses every request here, so none is sent. */
+  private canView(): boolean {
+    return !!(app.forum.attribute('picksCanView') || app.session.user?.isAdmin());
+  }
+
+  private load(): void {
+    if (this.canView()) this.picksState.init(parseInt(String(m.route.param('weekId') ?? ''), 10));
   }
 
   private title(): string {
@@ -37,7 +47,7 @@ export default class PicksPage extends Page {
 
   view() {
     const state = this.picksState;
-    const canView = app.forum.attribute('picksCanView') || app.session.user?.isAdmin();
+    const canView = this.canView();
 
     const tabs = [
       {
@@ -87,6 +97,7 @@ export default class PicksPage extends Page {
                 className={`PicksPage-tab ${state.activeTab === tab.key ? 'PicksPage-tab--active' : ''}`}
                 onclick={() => {
                   state.activeTab = tab.key;
+                  if (!canView) return;
                   if (tab.key === 'leaderboard' && state.leaderboard.length === 0) {
                     state.loadLeaderboard();
                   }
@@ -105,9 +116,11 @@ export default class PicksPage extends Page {
           </div>
 
           {!canView ? (
-            <div className="PicksEmpty">{app.translator.trans('ernestdefoe-picks.lib.messages.login_required')}</div>
+            LoadFailed(403, () => {})
           ) : !state.weeksLoaded ? (
             <PicksSkeleton surface="page" fallback={430} rows={4} />
+          ) : state.weeksFailed !== null && state.activeTab !== 'history' ? (
+            LoadFailed(state.weeksFailed, () => this.load())
           ) : state.weeks.length === 0 && state.activeTab !== 'history' ? (
             <div className="PicksEmpty PicksEmpty--noSchedule">
               <i className="fas fa-football" />
